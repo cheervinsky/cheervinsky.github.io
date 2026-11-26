@@ -99,6 +99,19 @@ Finally. Markdown, PDF, or plain text. Your data, your file, no account required
     }
     return null;
   }
+  async function fetchSameOriginPosts() {
+    try {
+      const loc = window.location;
+      if (!loc || loc.protocol !== "http:" && loc.protocol !== "https:") return null;
+      const res = await fetch(loc.origin + "/" + CONFIG.dataPath + "?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) return null;
+      const json = await res.json();
+      if (!json || !Array.isArray(json.posts)) return null;
+      return json;
+    } catch (e) {
+      return null;
+    }
+  }
   async function fetchPosts() {
     try {
       if (token) {
@@ -114,6 +127,8 @@ Finally. Markdown, PDF, or plain text. Your data, your file, no account required
         lastSha = json.sha || null;
         return parseJsonContent(json.content);
       }
+      const sameOrigin = await fetchSameOriginPosts();
+      if (sameOrigin) return sameOrigin;
       const url = "https://raw.githubusercontent.com/" + CONFIG.owner + "/" + CONFIG.repo + "/" + CONFIG.branch + "/" + CONFIG.dataPath + "?t=" + Date.now();
       const res = await fetch(url, { cache: "no-store" });
       if (res.status === 404) return null;

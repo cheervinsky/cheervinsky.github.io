@@ -52,9 +52,25 @@
     return null;
   }
 
+  // The published site already serves data/posts.json. Prefer that over
+  // raw.githubusercontent.com, whose CDN can keep the previous file for minutes.
+  async function fetchSameOriginPosts() {
+    try {
+      const loc = window.location;
+      if (!loc || (loc.protocol !== 'http:' && loc.protocol !== 'https:')) return null;
+      const res = await fetch(loc.origin + '/' + CONFIG.dataPath + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return null;
+      const json = await res.json();
+      if (!json || !Array.isArray(json.posts)) return null;
+      return json;
+    } catch (e) {
+      return null;
+    }
+  }
+
   // ---- Reading posts.json (no auth needed) ----
   // We use the Contents API when we have a token (so we can capture the SHA for
-  // future writes), and the cdn raw URL otherwise (no rate limit).
+  // future writes), the site's own posts.json otherwise, and the raw CDN last.
   async function fetchPosts() {
     try {
       if (token) {
@@ -70,6 +86,8 @@
         lastSha = json.sha || null;
         return parseJsonContent(json.content);
       }
+      const sameOrigin = await fetchSameOriginPosts();
+      if (sameOrigin) return sameOrigin;
       // No token: use raw with cache-buster so incognito reloads see the latest.
       const url = 'https://raw.githubusercontent.com/' + CONFIG.owner + '/' + CONFIG.repo
         + '/' + CONFIG.branch + '/' + CONFIG.dataPath + '?t=' + Date.now();
